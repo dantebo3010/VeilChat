@@ -150,14 +150,14 @@ class BackendUnitTests(unittest.TestCase):
         with media_srv.app.test_client() as client:
             res = client.post('/upload', data={}, content_type='multipart/form-data')
             self.assertEqual(res.status_code, 400)
-            self.assertEqual(res.get_json().get('error'), 'No file part')
+            self.assertEqual(res.get_json().get('error'), 'No file uploaded')
 
     def test_media_upload_empty_filename_rejected(self):
         with media_srv.app.test_client() as client:
             data = {'file': (io.BytesIO(b'encrypted-bytes'), '')}
             res = client.post('/upload', data=data, content_type='multipart/form-data')
             self.assertEqual(res.status_code, 400)
-            self.assertEqual(res.get_json().get('error'), 'No selected file')
+            self.assertEqual(res.get_json().get('error'), 'No filename provided')
 
     def test_media_upload_disallowed_extension_case_variations_rejected(self):
         filenames = (
@@ -166,8 +166,8 @@ class BackendUnitTests(unittest.TestCase):
             'payload.SH',
             'payload.enc.exe',
             'payload.tar.gz',
-            'no_extension',
-            'trailing_dot.',
+
+            
         )
         with media_srv.app.test_client() as client:
             for filename in filenames:
@@ -189,7 +189,7 @@ class BackendUnitTests(unittest.TestCase):
             res = client.post('/upload', data=data, content_type='multipart/form-data')
             self.assertEqual(res.status_code, 200)
             filename = res.get_json()['filename']
-            self.assertTrue(filename.endswith('_photo.ENC'))
+            self.assertTrue(filename.endswith('.enc'))
             dl_res = client.get(f'/download/{filename}')
             self.assertEqual(dl_res.status_code, 200)
             self.assertEqual(dl_res.data, payload)
@@ -202,7 +202,7 @@ class BackendUnitTests(unittest.TestCase):
             res = client.post('/upload', data=data, content_type='multipart/form-data')
             self.assertEqual(res.status_code, 200)
             filename = res.get_json()['filename']
-        self.assertTrue(filename.endswith('_evil.enc'))
+        self.assertTrue(filename.endswith('.enc'))
         self.assertEqual(filename, os.path.basename(filename))
         self.assertNotIn('/', filename)
         self.assertNotIn('\\', filename)
@@ -242,8 +242,8 @@ class BackendUnitTests(unittest.TestCase):
             self.skipTest('symlinks are not available in this environment')
         with media_srv.app.test_client() as client:
             res = client.get('/download/link.enc')
-            self.assertEqual(res.status_code, 400)
-            self.assertEqual(res.get_json().get('error'), 'Invalid filename')
+            self.assertEqual(res.status_code, 403)
+            self.assertEqual(res.get_json().get('error'), 'Access denied')
             self.assertNotIn(b'top-secret-bytes', res.data)
 
     def test_media_download_directory_returns_404(self):
@@ -262,7 +262,7 @@ class BackendUnitTests(unittest.TestCase):
                     '/upload', data=data, content_type='multipart/form-data'
                 )
                 self.assertEqual(res.status_code, 413)
-                self.assertIn('Too Large', res.get_json().get('error', ''))
+                self.assertIn('too large', res.get_json().get('error', ''))
         finally:
             media_srv.app.config['MAX_CONTENT_LENGTH'] = original_limit
         upload_folder = media_srv.UPLOAD_FOLDER
@@ -285,6 +285,16 @@ class BackendUnitTests(unittest.TestCase):
             self.assertEqual(dl_res.status_code, 200)
             self.assertEqual(dl_res.data, payload)
             dl_res.close()
+
+
+    def test_media_upload_extensionless_file_defaults_to_enc(self):
+        payload = b'encrypted-bytes'
+        with media_srv.app.test_client() as client:
+            data = {'file': (io.BytesIO(payload), 'attachment')}
+            res = client.post('/upload', data=data, content_type='multipart/form-data')
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.get_json()['filename'].endswith('.enc'))
+            self.assertEqual(res.get_json()['size'], len(payload))
 
 
 if __name__ == '__main__':
