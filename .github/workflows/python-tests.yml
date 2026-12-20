@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Python dependencies
-        run: pip install flask flask-cors flask-socketio cryptography
+        run: pip install -r server/requirements.txt flask-cors flask-socketio cryptography
       - name: Compile Python sources
         run: python -m py_compile server/media_server.py server/server.py server/test_backend.py
       - name: Run backend tests
