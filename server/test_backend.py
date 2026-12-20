@@ -166,8 +166,6 @@ class BackendUnitTests(unittest.TestCase):
             'payload.SH',
             'payload.enc.exe',
             'payload.tar.gz',
-
-            
         )
         with media_srv.app.test_client() as client:
             for filename in filenames:
@@ -285,7 +283,6 @@ class BackendUnitTests(unittest.TestCase):
             self.assertEqual(dl_res.status_code, 200)
             self.assertEqual(dl_res.data, payload)
             dl_res.close()
-
 
     def test_media_upload_extensionless_file_defaults_to_enc(self):
         payload = b'encrypted-bytes'
